@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>אורח חיים בריא</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --accent: #111827;
+      --green: #16a34a;
+      --yellow: #d97706;
+      --red: #dc2626;
+      --blue: #2563eb;
+      --shadow: 0 10px 25px rgba(0,0,0,.06);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .hidden { display: none !important; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    h1, h2, h3, h4, p { margin-top: 0; }
+
+    .grid {
+      display: grid;
+      gap: 16px;
+    }
+
+    .grid-2 {
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    input, select, textarea, button {
+      font: inherit;
+      font-family: Arial, sans-serif;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #fff;
+    }
+
+    textarea { min-height: 90px; resize: vertical; }
+
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      cursor: pointer;
+      background: var(--accent);
+      color: white;
+    }
+
+    button.secondary {
+      background: #eef2ff;
+      color: #1e3a8a;
+      border: 1px solid #c7d2fe;
+    }
+
+    button.warn {
+      background: #fff7ed;
+      color: #9a3412;
+      border: 1px solid #fdba74;
+    }
+
+    button.ghost {
+      background: white;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .traffic-green { background: #dcfce7; color: #166534; }
+    .traffic-yellow { background: #fef3c7; color: #92400e; }
+    .traffic-red { background: #fee2e2; color: #991b1b; }
+
+    .metric { margin-bottom: 12px; }
+    .metric-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+      font-size: 14px;
+    }
+
+    .bar {
+      height: 12px;
+      border-radius: 999px;
+      background: #e5e7eb;
+      overflow: hidden;
+    }
+
+    .bar > div {
+      height: 100%;
+      background: var(--blue);
+      width: 0;
+      transition: width .2s ease;
+    }
+
+    .meal-item {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fff;
+    }
+
+    .meal-meta {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .component-line {
+      font-size: 14px;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: white;
+    }
+
+    .small {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .quote {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .footer-note {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 16px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+    }
+
+    .image-preview {
+      width: 100%;
+      max-height: 260px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="app"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'orakhHaimBariWebV1';
+
+    const defaultState = {
+      profile: null,
+      goals: {
+        waterMl: 2400,
+        proteinG: 140,
+        calorieDeficitKcal: 300,
+      },
+      notifications: {
+        enabled: false,
+        lastCheckDate: null,
+      },
+      entries: [],
+      weightEntries: [],
+      photoEstimate: null,
+    };
+
+    let state = loadState();
+    let currentTab = 'today';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        return { ...structuredClone(defaultState), ...JSON.parse(raw) };
+      } catch {
+        return structuredClone(defaultState);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function uid() {
+      return Math.random().toString(36).slice(2) + Date.now().toString(36);
+    }
+
+    function todayKey() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function formatTime(d) {
+      return new Date(d).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function startOfDayString(dateLike) {
+      return new Date(dateLike).toISOString().slice(0, 10);
+    }
+
+    function getTodayEntries() {
+      const key = todayKey();
+      return state.entries.filter(e => e.dateKey === key);
+    }
+
+    function getTodayTotals() {
+      const totals = { waterMl: 0, proteinG: 0, caloriesKcal: 0, carbsG: 0, fatG: 0, vegG: 0 };
+      getTodayEntries().forEach(entry => {
+        entry.components.forEach(c => {
+          totals.waterMl += c.waterMl || 0;
+          totals.proteinG += c.proteinG || 0;
+          totals.caloriesKcal += c.caloriesKcal || 0;
+          totals.carbsG += c.carbsG || 0;
+          totals.fatG += c.fatG || 0;
+          totals.vegG += c.vegG || 0;
+        });
+      });
+      return totals;
+    }
+
+    function getTraffic(progress) {
+      if (progress >= 0.8) return 'green';
+      if (progress >= 0.5) return 'yellow';
+      return 'red';
+    }
+
+    function overallTraffic(waterProgress, proteinProgress) {
+      const a = getTraffic(waterProgress);
+      const b = getTraffic(proteinProgress);
+      if (a === 'red' || b === 'red') return 'red';
+      if (a === 'yellow' || b === 'yellow') return 'yellow';
+      return 'green';
+    }
+
+    function getQuote(traffic, style, toughness) {
+      const map = {
+        coach: {
+          green: ['יפה. עקביות מנצחת.', 'שקט, מסודר, עובד.'],
+          yellow: ['סטייה קטנה - מתקנים עכשיו.', 'עוד פעולה אחת ואתה חוזר למסלול.'],
+          red: ['עוצרים רגע וחוזרים למסלול.', 'לא דרמה. פעולה אחת עכשיו.']
+        },
+        adir: {
+          green: ['נדיר. אל תתרגל.', 'סוף סוף יום בלי דרמות.'],
+          yellow: ['עוד רגע זה נהיה אקורדיון.', 'כמעט. כמעט זה לא ירוק.'],
+          red: ['הופ הופ, יש לנו פה דובי. כנס חזרה לאורח חיים בריא.', 'זה לא יום חופשי. חוזרים למסלול.']
+        },
+        military: {
+          green: ['ביצוע טוב. ממשיכים.', 'ככה נראה הרגל עובד.'],
+          yellow: ['יישור קו. עכשיו.', 'קשה? מעולה. תמשיך.'],
+          red: ['אין לא יכול. יש לא רוצה.', 'תירוצים החוצה. ביצוע פנימה.']
+        }
+      };
+      const list = (map[style] || map.coach)[traffic];
+      return list[(new Date().getDate() + (toughness === 'hard' ? 1 : toughness === 'mid' ? 0 : 2)) % list.length];
+    }
+
+    function getCoachMessage(style, toughness, traffic, totals) {
+      const waterNeed = state.profile?.targetWaterMl || state.goals.waterMl;
+      const proteinNeed = state.profile?.targetProteinG || state.goals.proteinG;
+      const waterProgress = totals.waterMl / waterNeed;
+      const proteinProgress = totals.proteinG / proteinNeed;
+      const primary = waterProgress < proteinProgress ? 'water' : 'protein';
+
+      const actionLine = primary === 'water'
+        ? (toughness === 'hard' ? 'אין דיונים: שתה 250 מ״ל מים.' : 'עכשיו פעולה: שתה 250 מ״ל מים.')
+        : (toughness === 'hard' ? 'אין דיונים: הוסף 25 גרם חלבון.' : 'עכשיו פעולה: הוסף 25 גרם חלבון.');
+
+      return `${getQuote(traffic, style, toughness)} ${actionLine}`;
+    }
+
+    function unitToMl(unit, drinkingCupMl, deepPlateMl) {
+      const map = {
+        teaspoon: 5,
+        tablespoon: 15,
+        heapedTablespoon: 20,
+        cup: 240,
+        drinkingCup: drinkingCupMl,
+        disposableCup: 200,
+        disposableCupLarge: 250,
+        deepPlateBottom: 200,
+        deepPlateHalf: deepPlateMl * 0.5,
+        deepPlateFull: deepPlateMl,
+        ml: 1,
+      };
+      return map[unit] || 0;
+    }
+
+    function densityForFood(name) {
+      const n = (name || '').toLowerCase();
+      if (n.includes('מים') || n.includes('קפה') || n.includes('תה')) return 1.0;
+      if (n.includes('חלב') || n.includes('קפוצ')) return 1.03;
+      if (n.includes('שמן')) return 0.91;
+      if (n.includes('אורז')) return 0.66;
+      if (n.includes('פסטה')) return 0.58;
+      if (n.includes('שעועית') || n.includes('חומוס') || n.includes('עדשים')) return 0.70;
+      if (n.includes('סלט')) return 0.30;
+      return 1.0;
+    }
+
+    function guessMacrosFromName(name, grams) {
+      const n = (name || '').toLowerCase();
+      const out = { waterMl: 0, proteinG: 0, caloriesKcal: 0, carbsG: 0, fatG: 0, vegG: 0 };
+
+      if (n.includes('מים') || n.includes('קפה') || n.includes('תה')) {
+        out.waterMl = grams;
+        return out;
+      }
+      if (n.includes('טונה') || n.includes('עוף') || n.includes('בשר') || n.includes('ביצה') || n.includes('קוטג')) {
+        out.proteinG = Math.round(grams * 0.25);
+        out.caloriesKcal = Math.round(grams * 1.2);
+        return out;
+      }
+      if (n.includes('אורז') || n.includes('לחם') || n.includes('פסטה') || n.includes('תפוח')) {
+        out.carbsG = Math.round(grams * 0.28);
+        out.caloriesKcal = Math.round(grams * 1.3);
+        return out;
+      }
+      if (n.includes('שמן') || n.includes('טחינה') || n.includes('אגוז')) {
+        out.fatG = Math.round(grams * 0.9);
+        out.caloriesKcal = Math.round(grams * 8.8);
+        return out;
+      }
+      if (n.includes('סלט') || n.includes('מלפפון') || n.includes('עגבנ') || n.includes('ירק')) {
+        out.vegG = grams;
+        out.caloriesKcal = Math.round(grams * 0.3);
+        return out;
+      }
+      out.caloriesKcal = Math.round(grams * 1.0);
+      return out;
+    }
+
+    function parseVoiceText(text) {
+      const drinkingCupMl = state.profile?.drinkingCupMl || 200;
+      const deepPlateMl = state.profile?.deepPlateMl || 600;
+      const parts = text.split(/,|\n|;/).map(s => s.trim()).filter(Boolean);
+      const items = [];
+
+      parts.forEach(part => {
+        let grams = 100;
+        let name = part;
+
+        const gramMatch = part.match(/(.+?)\s+(\d+(?:[.,]\d+)?)\s*גרם/);
+        if (gramMatch) {
+          name = gramMatch[1].trim();
+          grams = parseFloat(gramMatch[2].replace(',', '.'));
+        } else if (part.includes('כפית')) {
+          name = part.replace(/כפית/g, '').trim();
+          grams = unitToMl('teaspoon', drinkingCupMl, deepPlateMl) * densityForFood(name);
+        } else if (part.includes('כף')) {
+          name = part.replace(/כף גדושה|כף/g, '').trim();
+          grams = unitToMl(part.includes('גדושה') ? 'heapedTablespoon' : 'tablespoon', drinkingCupMl, deepPlateMl) * densityForFood(name);
+        } else if (part.includes('פס תחתון') && part.includes('צלחת') && part.includes('עמוקה')) {
+          name = part.replace(/פס תחתון|של|צלחת|עמוקה/g, '').trim();
+          grams = unitToMl('deepPlateBottom', drinkingCupMl, deepPlateMl) * densityForFood(name);
+        } else if (part.includes('כוס')) {
+          name = part.replace(/כוס שתייה|כוס חד פעמית גדולה|כוס חד פעמית|כוס/g, '').trim();
+          grams = unitToMl('cup', drinkingCupMl, deepPlateMl) * densityForFood(name);
+        }
+
+        const macros = guessMacrosFromName(name, Math.round(grams));
+        items.push({
+          id: uid(),
+          name: name || 'פריט',
+          grams: Math.round(grams),
+          ...macros
+        });
+      });
+
+      return items;
+    }
+
+    function requestBrowserNotifications() {
+      if (!('Notification' in window)) return;
+      Notification.requestPermission().then(permission => {
+        state.notifications.enabled = permission === 'granted';
+        saveState();
+      });
+    }
+
+    function runSmartNotifications() {
+      if (!state.notifications.enabled || !('Notification' in window) || Notification.permission !== 'granted') return;
+      const totals = getTodayTotals();
+      const hour = new Date().getHours();
+      const today = todayKey();
+      if (state.notifications.lastCheckDate === today) return;
+
+      if (hour >= 15 && hour <= 18 && totals.waterMl < (state.profile?.targetWaterMl || 2400) * 0.7) {
+        new Notification('שתייה נמוכה', { body: 'עוד לא הגעת ל־70% מהיעד. שתה כוס מים עכשיו 💧' });
+      }
+      if (hour >= 16 && hour <= 18) {
+        new Notification('קפה', { body: 'זה הקפוצ׳ינו האחרון להיום - דקפ, 200 מ״ל ☕' });
+      }
+      if (hour >= 22) {
+        new Notification('לילה רגוע', { body: 'עצור שתייה. רק שלוקים קטנים אם צריך.' });
+      }
+
+      state.notifications.lastCheckDate = today;
+      saveState();
+    }
+
+    function addEntry(title, source, components) {
+      state.entries.unshift({
+        id: uid(),
+        title,
+        source,
+        dateISO: new Date().toISOString(),
+        dateKey: todayKey(),
+        components
+      });
+      saveState();
+      render();
+    }
+
+    function renderOnboarding() {
+      const app = document.getElementById('app');
+      app.innerHTML = `
+        <div class="card">
+          <h1>אורח חיים בריא</h1>
+          <p class="small">מתחילים בהגדרה קצרה כדי שהאפליקציה תתאים אליך.</p>
+          <div class="grid grid-2">
+            <div><label>גיל</label><input id="age" type="number" value="63"></div>
+            <div><label>גובה (ס״מ)</label><input id="height" type="number" value="174"></div>
+            <div><label>משקל (ק״ג)</label><input id="weight" type="number" value="83.5"></div>
+            <div><label>שעת קימה</label><input id="wake" type="time" value="07:00"></div>
+            <div><label>שעת שינה</label><input id="sleep" type="time" value="23:00"></div>
+            <div><label>כוס שתייה (מ״ל)</label><input id="cup" type="number" value="200"></div>
+            <div><label>צלחת עמוקה (מ״ל)</label><input id="plate" type="number" value="600"></div>
+            <div><label>יעד שתייה</label><input id="goalWater" type="number" value="2400"></div>
+            <div><label>יעד חלבון</label><input id="goalProtein" type="number" value="140"></div>
+            <div><label>גרעון קלורי</label><input id="deficit" type="number" value="300"></div>
+            <div>
+              <label>סגנון</label>
+              <select id="style">
+                <option value="coach">מאמנת</option>
+                <option value="adir">אדיר־מילר וייב</option>
+                <option value="military">צבאי</option>
+              </select>
+            </div>
+            <div>
+              <label>קשיחות</label>
+              <select id="toughness">
+                <option value="soft">עדין</option>
+                <option value="mid" selected>בינוני</option>
+                <option value="hard">גס־רוח</option>
+              </select>
+            </div>
+          </div>
+          <div class="actions" style="margin-top:16px;">
+            <button id="saveOnboarding">סיום והתחלה</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('saveOnboarding').onclick = () => {
+        state.profile = {
+          age: Number(document.getElementById('age').value || 63),
+          heightCm: Number(document.getElementById('height').value || 174),
+          weightKg: Number(document.getElementById('weight').value || 83.5),
+          wake: document.getElementById('wake').value || '07:00',
+          sleep: document.getElementById('sleep').value || '23:00',
+          drinkingCupMl: Number(document.getElementById('cup').value || 200),
+          deepPlateMl: Number(document.getElementById('plate').value || 600),
+          targetWaterMl: Number(document.getElementById('goalWater').value || 2400),
+          targetProteinG: Number(document.getElementById('goalProtein').value || 140),
+          calorieDeficitKcal: Number(document.getElementById('deficit').value || 300),
+          feedbackStyle: document.getElementById('style').value,
+          feedbackToughness: document.getElementById('toughness').value,
+        };
+        saveState();
+        render();
+      };
+    }
+
+    function renderTabs() {
+      return `
+        <div class="tabs">
+          ${['today','voice','photo','settings'].map(tab => {
+            const labels = { today:'היום', voice:'קול', photo:'צילום', settings:'הגדרות' };
+            return `<button class="ghost tab-btn ${currentTab === tab ? 'active' : ''}" data-tab="${tab}">${labels[tab]}</button>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderToday() {
+      const totals = getTodayTotals();
+      const profile = state.profile;
+      const waterGoal = profile.targetWaterMl;
+      const proteinGoal = profile.targetProteinG;
+      const waterProgress = waterGoal ? totals.waterMl / waterGoal : 0;
+      const proteinProgress = proteinGoal ? totals.proteinG / proteinGoal : 0;
+      const overall = overallTraffic(waterProgress, proteinProgress);
+      const quote = getQuote(overall, profile.feedbackStyle, profile.feedbackToughness);
+      const coachMessage = getCoachMessage(profile.feedbackStyle, profile.feedbackToughness, overall, totals);
+
+      const mockSteps = 0;
+      const mockTDEE = 2000;
+      const calorieTarget = Math.max(mockTDEE - profile.calorieDeficitKcal, 1200);
+      const calorieProgress = totals.caloriesKcal / calorieTarget;
+
+      const trafficClass = overall === 'green' ? 'traffic-green' : overall === 'yellow' ? 'traffic-yellow' : 'traffic-red';
+      const trafficText = overall === 'green' ? 'במסלול' : overall === 'yellow' ? 'סטייה קלה' : 'חוזרים עכשיו';
+
+      return `
+        <div class="card">
+          <div class="quote">${quote}</div>
+          <p class="small">לא דיאטה. אורח חיים בריא.</p>
+        </div>
+
+        <div class="card">
+          <div class="pill ${trafficClass}">${overall === 'green' ? '🟢' : overall === 'yellow' ? '🟡' : '🔴'} ${trafficText}</div>
+          <p style="margin-top:12px; white-space:pre-line;">${coachMessage}</p>
+          <div class="actions">
+            <button id="quickWater">💧 מים 250</button>
+            <button class="secondary" id="quickProtein">🥩 חלבון 25</button>
+            <button class="ghost" id="quickCalories">🔥 +200 kcal</button>
+          </div>
+        </div>
+
+        <div class="card">
+          ${metricHtml('שתייה', totals.waterMl, waterGoal, 'מ״ל')}
+          ${metricHtml('חלבון', totals.proteinG, proteinGoal, 'גרם')}
+          ${metricHtml('קלוריות', totals.caloriesKcal, calorieTarget, 'kcal')}
+        </div>
+
+        <div class="card">
+          <h3>Apple Health</h3>
+          <p class="small">בגרסת GitHub Pages אין חיבור ישיר ל-Apple Health. הנתון מוצג כמצב דמו ומיועד לעבודה בהמשך באפליקציה נייטיב.</p>
+          <p>צעדים: ${mockSteps}</p>
+          <p>TDEE היום: ${mockTDEE} kcal</p>
+        </div>
+
+        <div class="card">
+          <h3>ארוחות היום</h3>
+          ${renderMeals()}
+        </div>
+      `;
+    }
+
+    function metricHtml(title, value, goal, unit) {
+      const progress = goal > 0 ? Math.min(value / goal, 1) : 0;
+      return `
+        <div class="metric">
+          <div class="metric-head">
+            <span>${title}</span>
+            <span>${Math.round(value)} / ${Math.round(goal)} ${unit}</span>
+          </div>
+          <div class="bar"><div style="width:${progress * 100}%"></div></div>
+        </div>
+      `;
+    }
+
+    function renderMeals() {
+      const meals = getTodayEntries();
+      if (!meals.length) return '<p class="small">עדיין אין ארוחות. תתחיל בקול או בצילום.</p>';
+      return meals.map(meal => `
+        <div class="meal-item">
+          <div><strong>${meal.title}</strong></div>
+          <div class="meal-meta">${meal.source.toUpperCase()} · ${formatTime(meal.dateISO)}</div>
+          ${meal.components.map(c => `<div class="component-line">• ${c.name} - ${Math.round(c.grams || 0)} ${c.waterMl ? 'מ״ל' : c.caloriesKcal && !c.proteinG && !c.carbsG && !c.fatG && !c.vegG ? 'kcal' : 'גרם'}</div>`).join('')}
+        </div>
+      `).join('');
+    }
+
+    function renderVoice() {
+      return `
+        <div class="card">
+          <h2>הזנה בקול</h2>
+          <label>מה אכלת?</label>
+          <textarea id="voiceText" placeholder="דוגמה: אורז כוס אחת, טונה 120 גרם, מים כוס"></textarea>
+          <div class="actions" style="margin-top:12px;">
+            <button id="parseVoice">פענח לרכיבים</button>
+          </div>
+          <div id="voiceResults" style="margin-top:16px;"></div>
+        </div>
+      `;
+    }
+
+    function renderPhoto() {
+      return `
+        <div class="card">
+          <h2>צילום צלחת</h2>
+          <label>בחר תמונה</label>
+          <input type="file" id="photoInput" accept="image/*">
+          <div id="photoPreviewWrap" style="margin-top:12px;"></div>
+
+          <div class="row" style="margin-top:16px;">
+            <div>
+              <label>חלבון</label>
+              <select id="photoProtein">
+                <option value="low">נמוך</option>
+                <option value="medium" selected>בינוני</option>
+                <option value="high">גבוה</option>
+              </select>
+            </div>
+            <div>
+              <label>פחמימה</label>
+              <select id="photoCarb">
+                <option value="low">נמוך</option>
+                <option value="medium" selected>בינוני</option>
+                <option value="high">גבוה</option>
+              </select>
+            </div>
+            <div>
+              <label>ירק</label>
+              <select id="photoVeg">
+                <option value="low" selected>נמוך</option>
+                <option value="medium">בינוני</option>
+                <option value="high">גבוה</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="actions" style="margin-top:16px;">
+            <button id="savePhotoMeal">שמור ליומן</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSettings() {
+      const p = state.profile;
+      return `
+        <div class="card">
+          <h2>הגדרות</h2>
+          <div class="grid grid-2">
+            <div><label>יעד שתייה</label><input id="sWater" type="number" value="${p.targetWaterMl}"></div>
+            <div><label>יעד חלבון</label><input id="sProtein" type="number" value="${p.targetProteinG}"></div>
+            <div><label>גרעון קלורי</label><input id="sDeficit" type="number" value="${p.calorieDeficitKcal}"></div>
+            <div><label>כוס שתייה (מ״ל)</label><input id="sCup" type="number" value="${p.drinkingCupMl}"></div>
+            <div><label>צלחת עמוקה (מ״ל)</label><input id="sPlate" type="number" value="${p.deepPlateMl}"></div>
+            <div>
+              <label>סגנון</label>
+              <select id="sStyle">
+                <option value="coach" ${p.feedbackStyle === 'coach' ? 'selected' : ''}>מאמנת</option>
+                <option value="adir" ${p.feedbackStyle === 'adir' ? 'selected' : ''}>אדיר־מילר וייב</option>
+                <option value="military" ${p.feedbackStyle === 'military' ? 'selected' : ''}>צבאי</option>
+              </select>
+            </div>
+            <div>
+              <label>קשיחות</label>
+              <select id="sToughness">
+                <option value="soft" ${p.feedbackToughness === 'soft' ? 'selected' : ''}>עדין</option>
+                <option value="mid" ${p.feedbackToughness === 'mid' ? 'selected' : ''}>בינוני</option>
+                <option value="hard" ${p.feedbackToughness === 'hard' ? 'selected' : ''}>גס־רוח</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="actions" style="margin-top:16px;">
+            <button id="saveSettings">שמור הגדרות</button>
+            <button class="secondary" id="enableNotifications">אפשר התראות</button>
+            <button class="ghost" id="exportData">ייצוא נתונים</button>
+            <label class="ghost" style="display:inline-flex;align-items:center;justify-content:center;padding:12px 14px;border-radius:12px;border:1px solid var(--border);cursor:pointer;">
+              ייבוא נתונים
+              <input type="file" id="importFile" accept="application/json" class="hidden">
+            </label>
+          </div>
+
+          <p class="footer-note">גרסת HTML/JS ל-GitHub Pages. Apple Health וווידג׳ט iOS לא זמינים פה, ולכן נשמרו כאן כהכנה ללוגיקה ולמבנה.</p>
+        </div>
+      `;
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      if (!state.profile) {
+        renderOnboarding();
+        return;
+      }
+
+      runSmartNotifications();
+
+      let content = '';
+      if (currentTab === 'today') content = renderToday();
+      if (currentTab === 'voice') content = renderVoice();
+      if (currentTab === 'photo') content = renderPhoto();
+      if (currentTab === 'settings') content = renderSettings();
+
+      app.innerHTML = `${renderTabs()}${content}`;
+
+      bindTabEvents();
+      if (currentTab === 'today') bindTodayEvents();
+      if (currentTab === 'voice') bindVoiceEvents();
+      if (currentTab === 'photo') bindPhotoEvents();
+      if (currentTab === 'settings') bindSettingsEvents();
+    }
+
+    function bindTabEvents() {
+      document.querySelectorAll('[data-tab]').forEach(btn => {
+        btn.onclick = () => {
+          currentTab = btn.dataset.tab;
+          render();
+        };
+      });
+    }
+
+    function bindTodayEvents() {
+      document.getElementById('quickWater').onclick = () => addEntry('מים (מהיר)', 'manual', [{ name: 'מים', grams: 250, waterMl: 250, proteinG: 0, caloriesKcal: 0, carbsG: 0, fatG: 0, vegG: 0 }]);
+      document.getElementById('quickProtein').onclick = () => addEntry('חלבון 25', 'manual', [{ name: 'חלבון מהיר', grams: 100, waterMl: 0, proteinG: 25, caloriesKcal: 120, carbsG: 0, fatG: 2, vegG: 0 }]);
+      document.getElementById('quickCalories').onclick = () => addEntry('תוספת קלוריות', 'manual', [{ name: 'קלוריות', grams: 200, waterMl: 0, proteinG: 0, caloriesKcal: 200, carbsG: 0, fatG: 0, vegG: 0 }]);
+    }
+
+    function bindVoiceEvents() {
+      document.getElementById('parseVoice').onclick = () => {
+        const text = document.getElementById('voiceText').value.trim();
+        const parsed = parseVoiceText(text);
+        const container = document.getElementById('voiceResults');
+        if (!parsed.length) {
+          container.innerHTML = '<p class="small">לא זוהו רכיבים.</p>';
+          return;
+        }
+
+        container.innerHTML = `
+          ${parsed.map((p, i) => `
+            <div class="meal-item">
+              <div><strong>${p.name}</strong></div>
+              <div class="small">≈ ${Math.round(p.grams)} גרם</div>
+            </div>
+          `).join('')}
+          <div class="actions"><button id="saveVoiceParsed">שמור ליומן</button></div>
+        `;
+
+        document.getElementById('saveVoiceParsed').onclick = () => {
+          addEntry('ארוחה (קול)', 'voice', parsed);
+          currentTab = 'today';
+          render();
+        };
+      };
+    }
+
+    function bindPhotoEvents() {
+      const input = document.getElementById('photoInput');
+      input.onchange = () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+          document.getElementById('photoPreviewWrap').innerHTML = `<img class="image-preview" src="${e.target.result}" alt="preview">`;
+        };
+        reader.readAsDataURL(file);
+      };
+
+      document.getElementById('savePhotoMeal').onclick = () => {
+        const levelMap = { low: 1.0, medium: 1.5, high: 2.0 };
+        const protein = levelMap[document.getElementById('photoProtein').value] || 1.5;
+        const carb = levelMap[document.getElementById('photoCarb').value] || 1.5;
+        const veg = levelMap[document.getElementById('photoVeg').value] || 1.0;
+
+        const components = [
+          { name: 'חלבון (הערכת צילום)', grams: Math.round(30 * protein), waterMl: 0, proteinG: Math.round(20 * protein), caloriesKcal: Math.round(110 * protein), carbsG: 0, fatG: 0, vegG: 0 },
+          { name: 'פחמימה (הערכת צילום)', grams: Math.round(40 * carb), waterMl: 0, proteinG: 0, caloriesKcal: Math.round(130 * carb), carbsG: Math.round(28 * carb), fatG: 0, vegG: 0 },
+          { name: 'ירקות (הערכת צילום)', grams: Math.round(120 * veg), waterMl: 0, proteinG: 0, caloriesKcal: Math.round(25 * veg), carbsG: 0, fatG: 0, vegG: Math.round(120 * veg) },
+        ];
+
+        addEntry('ארוחה (צילום)', 'photo', components);
+        currentTab = 'today';
+        render();
+      };
+    }
+
+    function bindSettingsEvents() {
+      document.getElementById('saveSettings').onclick = () => {
+        state.profile.targetWaterMl = Number(document.getElementById('sWater').value || 2400);
+        state.profile.targetProteinG = Number(document.getElementById('sProtein').value || 140);
+        state.profile.calorieDeficitKcal = Number(document.getElementById('sDeficit').value || 300);
+        state.profile.drinkingCupMl = Number(document.getElementById('sCup').value || 200);
+        state.profile.deepPlateMl = Number(document.getElementById('sPlate').value || 600);
+        state.profile.feedbackStyle = document.getElementById('sStyle').value;
+        state.profile.feedbackToughness = document.getElementById('sToughness').value;
+        saveState();
+        currentTab = 'today';
+        render();
+      };
+
+      document.getElementById('enableNotifications').onclick = () => requestBrowserNotifications();
+
+      document.getElementById('exportData').onclick = () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'orakh-haim-bari-backup.json';
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+
+      document.getElementById('importFile').onchange = e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = evt => {
+          try {
+            state = JSON.parse(evt.target.result);
+            saveState();
+            currentTab = 'today';
+            render();
+          } catch {
+            alert('קובץ לא תקין');
+          }
+        };
+        reader.readAsText(file);
+      };
+    }
+
+    render();
+  </script>
+</body>
+</html>
